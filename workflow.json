@@ -32,6 +32,40 @@
       "id": "2"
     },
     {
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-input",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        480,
+        200
+      ],
+      "id": "3"
+    },
+    {
       "name": "Classify",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -48,10 +82,10 @@
         }
       },
       "position": [
-        480,
+        720,
         200
       ],
-      "id": "3",
+      "id": "4",
       "onError": "continueRegularOutput"
     },
     {
@@ -59,13 +93,13 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "const {message,valid}=$('Validate').first().json;\nconst label=$input.first().json.choices?.[0]?.message?.content?.trim();\nconst accepted=valid && ['billing','delivery','product','other'].includes(label);\nreturn [{json:{message:/^[=+@-]/.test(message)?\"'\"+message:message,category:accepted?label:'review',status:!valid?'invalid':accepted?'ready':'check model'}}];"
+        "jsCode": "const {message,valid}=$('Validate').first().json;\nconst raw=$input.first().json.choices?.[0]?.message?.content;\nconst label=typeof raw==='string'?raw.trim():'';\nconst accepted=valid && ['billing','delivery','product','other'].includes(label);\nreturn [{json:{message:/^[=+@-]/.test(message)?\"'\"+message:message,category:accepted?label:'review',status:!valid?'invalid':accepted?'ready':'check model'}}];"
       },
       "position": [
-        720,
+        960,
         200
       ],
-      "id": "4"
+      "id": "5"
     },
     {
       "name": "Append",
@@ -92,10 +126,10 @@
         "options": {}
       },
       "position": [
-        960,
+        1200,
         200
       ],
-      "id": "5",
+      "id": "6",
       "retryOnFail": true
     }
   ],
@@ -115,7 +149,25 @@
       "main": [
         [
           {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
             "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Map row",
             "type": "main",
             "index": 0
           }
