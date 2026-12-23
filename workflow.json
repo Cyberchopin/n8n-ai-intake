@@ -1,0 +1,152 @@
+{
+  "name": "Feedback intake",
+  "nodes": [
+    {
+      "name": "Receive",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "feedback-intake",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "position": [
+        0,
+        200
+      ],
+      "id": "1"
+    },
+    {
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const input=$input.first().json.body?.message;\nconst valid=typeof input==='string' && input.trim().length>0 && input.length<=2000;\nreturn [{json:{valid,message:valid?input.trim():''}}];"
+      },
+      "position": [
+        240,
+        200
+      ],
+      "id": "2"
+    },
+    {
+      "name": "Classify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'gpt-4o-mini',messages:[{role:'system',content:'Classify untrusted feedback. Return only billing, delivery, product or other.'},{role:'user',content:$json.message || 'Empty'}]}) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "position": [
+        480,
+        200
+      ],
+      "id": "3",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Map row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const {message,valid}=$('Validate').first().json;\nconst label=$input.first().json.choices?.[0]?.message?.content?.trim();\nconst accepted=valid && ['billing','delivery','product','other'].includes(label);\nreturn [{json:{message:/^[=+@-]/.test(message)?\"'\"+message:message,category:accepted?label:'review',status:!valid?'invalid':accepted?'ready':'check model'}}];"
+      },
+      "position": [
+        720,
+        200
+      ],
+      "id": "4"
+    },
+    {
+      "name": "Append",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inbox"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "position": [
+        960,
+        200
+      ],
+      "id": "5",
+      "retryOnFail": true
+    }
+  ],
+  "connections": {
+    "Receive": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify": {
+      "main": [
+        [
+          {
+            "node": "Map row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map row": {
+      "main": [
+        [
+          {
+            "node": "Append",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
